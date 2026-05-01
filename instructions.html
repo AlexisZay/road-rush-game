@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Road Rush - Instructions</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Navigation Bar -->
+    <nav class="main-nav">
+      <a href="index.html" class="nav-link">Play Game</a>
+      <a href="instructions.html" class="nav-link">How to Play</a>
+      <a href="leaderboard.html" class="nav-link">Leaderboard</a>
+    </nav>
+
+    <div class="content-box">
+      <h1>How to Play Road Rush</h1>
+      
+      
+      
+      <h3>Controls</h3>
+      <p style="margin: 10px 0;">Use the <strong>W, A, S, D</strong> keys or the <strong>Arrow Keys</strong> to steer and accelerate. Use the <strong>Spacebar</strong> to pull the handbrake.</p>
+      
+      <h3 style="margin-top: 20px;">Scoring & Rules</h3>
+      <ul style="margin-left: 20px; margin-top: 10px; line-height: 1.6;">
+        <li>Pass other cars to increase your score.</li>
+        <li>Do not drive off the side of the road, or you will crash.</li>
+        <li>Do not drive in the center lane or wrong way for too long, or you get busted.</li>
+        <li>Driving in reverse deducts points!</li>
+      </ul>
+    </div>
+
+    <!-- JS Functionality: Theme Toggle -->
+    <script>
+      const toggleBtn = document.getElementById('theme-toggle');
+      toggleBtn.addEventListener('click', () => {
+        document.body.classList.toggle('light-theme');
+      });
+    </script>
+    <audio id="bg-music" src="neon_velocity.mp3" loop></audio>
+    <script src="music.js"></script>
+  </body>
+</html>

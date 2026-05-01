@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Road Rush - Leaderboard</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Navigation Bar -->
+    <nav class="main-nav">
+      <a href="index.html" class="nav-link">Play Game</a>
+      <a href="instructions.html" class="nav-link">How to Play</a>
+      <a href="leaderboard.html" class="nav-link">Leaderboard</a>
+    </nav>
+
+    <div class="content-box">
+      <h1>Top 10 High Scores</h1>
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Name</th>
+            <th>Score</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody id="score-body">
+          <!-- JS will insert scores here -->
+        </tbody>
+      </table>
+      <button onclick="clearScores()" style="margin-top: 20px; background: #ff4d6d;">Clear Scores</button>
+    </div>
+
+    <!-- JS Functionality: Read Local Storage -->
+    <script>
+      function loadScores() {
+        const scores = JSON.parse(localStorage.getItem('roadRushScores')) || [];
+        const tbody = document.getElementById('score-body');
+        tbody.innerHTML = '';
+        
+        if (scores.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4">No scores yet. Go play!</td></tr>';
+          return;
+        }
+
+        scores.forEach((entry, index) => {
+          const playerName = entry.name ? entry.name : "Anonymous";
+          const row = `<tr>
+            <td>#${index + 1}</td>
+            <td style="font-weight: bold; color: #4dabf7;">${playerName}</td>
+            <td>${entry.score} pts</td>
+            <td style="color: #aaa; font-size: 12px;">${entry.date}</td>
+          </tr>`;
+          tbody.innerHTML += row;
+        });
+      }
+
+      function clearScores() {
+        if(confirm("Are you sure you want to clear all high scores?")) {
+          localStorage.removeItem('roadRushScores');
+          loadScores();
+        }
+      }
+
+      loadScores();
+    </script>
+    <audio id="bg-music" src="neon_velocity.mp3" loop></audio>
+    <script src="music.js"></script>
+  </body>
+</html>
