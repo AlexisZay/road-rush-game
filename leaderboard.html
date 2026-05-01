@@ -6,7 +6,6 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <!-- Navigation Bar -->
     <nav class="main-nav">
       <a href="index.html" class="nav-link">Play Game</a>
       <a href="instructions.html" class="nav-link">How to Play</a>
@@ -15,6 +14,7 @@
 
     <div class="content-box">
       <h1>Top 10 High Scores</h1>
+      <button id="btn-mute" onclick="toggleMute()" style="margin-bottom: 15px;">🔈</button>
       <table class="leaderboard-table">
         <thead>
           <tr>
@@ -31,7 +31,6 @@
       <button onclick="clearScores()" style="margin-top: 20px; background: #ff4d6d;">Clear Scores</button>
     </div>
 
-    <!-- JS Functionality: Read Local Storage -->
     <script>
       function loadScores() {
         const scores = JSON.parse(localStorage.getItem('roadRushScores')) || [];
@@ -60,6 +59,14 @@
           localStorage.removeItem('roadRushScores');
           loadScores();
         }
+      }
+
+      let muted = false;
+      function toggleMute() {
+        const bgMusic = document.getElementById("bg-music");
+        muted = !muted;
+        document.getElementById("btn-mute").textContent = muted ? "🔇" : "🔈";
+        if (bgMusic) bgMusic.muted = muted;
       }
 
       loadScores();

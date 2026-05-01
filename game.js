@@ -35,6 +35,13 @@
   let muted = false;
   let playerName = "Anonymous"; 
 
+  // POWERUP VARIABLES
+  const powerups = [];
+  const powerupSpawnInterval = 12000; // Spawns every 12 seconds
+  let lastPowerupSpawn = 0;
+  let isInvincible = false;
+  let invincibilityTimer = 0;
+
   const traffic = [];
   const skidMarks = []; 
   const spawnInterval = 2500;
@@ -43,13 +50,7 @@
   window.addEventListener("keydown", e => {
     keys[e.key] = true;
     if (e.key === " ") e.preventDefault(); 
-    
-    // Press Enter to Start
-    if (!gameStarted && e.key === "Enter") {
-       window.startGame();
-    }
-    
-    // Press Enter to Restart
+    if (!gameStarted && e.key === "Enter") window.startGame();
     if (gameOver && e.key === "Enter") restart();
   });
 
@@ -57,19 +58,15 @@
 
   window.startGame = () => {
     const nameInput = document.getElementById("player-name-input");
-    if (nameInput && nameInput.value.trim() !== "") {
-      playerName = nameInput.value.trim();
-    } else {
-      playerName = "Anonymous";
-    }
+    if (nameInput && nameInput.value.trim() !== "") playerName = nameInput.value.trim();
+    else playerName = "Anonymous";
 
     const startScreen = document.getElementById("start-screen");
     if (startScreen) startScreen.style.display = "none";
     
-    // Play Background Music
     if (bgMusic && !muted) {
       bgMusic.volume = 0.5;
-      bgMusic.play().catch(e => console.log("Audio play prevented by browser", e));
+      bgMusic.play().catch(e => console.log("Audio play prevented", e));
     }
 
     gameStarted = true;
@@ -79,10 +76,17 @@
 
   window.restartGame = () => { if (gameOver || true) restart(); };
   
+  // FIXED MUTE LOGIC
   window.toggleMute = () => {
     muted = !muted;
     document.getElementById("btn-mute").textContent = muted ? "🔇" : "🔈";
-    if (bgMusic) { bgMusic.muted = muted; }
+    if (bgMusic) {
+      bgMusic.muted = muted;
+      // If unmuting while the game is running, ensure it plays
+      if (!muted && gameStarted) {
+        bgMusic.play().catch(e => console.log("Audio play prevented", e));
+      }
+    }
   };
 
   function saveHighScore() {
@@ -90,31 +94,29 @@
     scoreSaved = true;
     
     const existingScores = JSON.parse(localStorage.getItem('roadRushScores')) || [];
-    
-    // Smart Leaderboard Logic
-    const existingPlayerIndex = existingScores.findIndex(
-      entry => entry.name.toLowerCase() === playerName.toLowerCase()
-    );
+    const existingPlayerIndex = existingScores.findIndex(entry => entry.name.toLowerCase() === playerName.toLowerCase());
 
     if (existingPlayerIndex !== -1) {
       if (score > existingScores[existingPlayerIndex].score) {
         existingScores[existingPlayerIndex].score = score;
         existingScores[existingPlayerIndex].date = new Date().toLocaleDateString();
-      } else {
-        return; 
-      }
+      } else return; 
     } else {
       existingScores.push({ name: playerName, date: new Date().toLocaleDateString(), score: score });
     }
     
     existingScores.sort((a, b) => b.score - a.score);
-    const top10 = existingScores.slice(0, 10);
-    localStorage.setItem('roadRushScores', JSON.stringify(top10));
+    localStorage.setItem('roadRushScores', JSON.stringify(existingScores.slice(0, 10)));
   }
 
   function restart() {
     gameOver = false; scoreSaved = false; score = 0; reverseTimer = 0; centerTimer = 0; wrongWayTimer = 0; 
     scoreEl.textContent = "0"; traffic.length = 0; skidMarks.length = 0; car.x = centerRightX; car.speed = 0;
+    
+    // Reset Powerup variables
+    powerups.length = 0;
+    isInvincible = false;
+    invincibilityTimer = 0;
   }
 
   function spawnTraffic(timestamp) {
@@ -130,6 +132,40 @@
 
     lastSpawn = timestamp;
     traffic.push({ width: 40, height: 70, isOncoming, color: isOncoming ? "#4dabf7" : "#ffc857", x: freeLanes[Math.floor(Math.random() * freeLanes.length)], y: spawnY, speed: aiSpeed });
+  }
+
+  function spawnPowerups(timestamp) {
+    if (timestamp - lastPowerupSpawn < powerupSpawnInterval) return;
+    const validLanes = [farLeftX, centerLeftX, centerRightX, farRightX];
+    const spawnX = validLanes[Math.floor(Math.random() * validLanes.length)];
+    lastPowerupSpawn = timestamp;
+    powerups.push({ x: spawnX, y: -80, width: 24, height: 24 });
+  }
+
+  function updatePowerups(timeScale, delta) {
+    // Manage Shield Timer
+    if (isInvincible) {
+      invincibilityTimer -= delta;
+      if (invincibilityTimer <= 0) {
+        isInvincible = false;
+        invincibilityTimer = 0;
+      }
+    }
+
+    // Move & collect powerups
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const p = powerups[i];
+      p.y += car.speed * timeScale;
+
+      if (isColliding(car, p)) {
+        isInvincible = true;
+        invincibilityTimer = 10000; // 10 seconds of invincibility
+        powerups.splice(i, 1);
+        continue;
+      }
+
+      if (p.y > canvas.height + 50) powerups.splice(i, 1);
+    }
   }
 
   function updatePlayer(delta, timeScale) {
@@ -236,17 +272,78 @@
     ctx.fillStyle = "#ff3333"; ctx.fillRect(-w/2 + 6, h/2 - 8, 10, 5); ctx.fillRect(w/2 - 16, h/2 - 8, 10, 5);
   }
 
-  function drawCar() { ctx.save(); ctx.translate(car.x, car.y); drawCarShape(car.width, car.height, "#ff4d6d"); ctx.restore(); }
-  function drawTraffic() { for (const t of traffic) { ctx.save(); ctx.translate(t.x, t.y); if (t.isOncoming) ctx.rotate(Math.PI); drawCarShape(t.width, t.height, t.color); ctx.restore(); } }
+  function drawPowerups() {
+    for (const p of powerups) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = "#00ffff"; // Cyan
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = "#00ffff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawCar() { 
+    ctx.save(); 
+    ctx.translate(car.x, car.y); 
+    
+    // Draw Invincibility Shield Aura
+    if (isInvincible) {
+       // Blink the shield in the last 2 seconds to warn the player
+       if (invincibilityTimer > 2000 || Math.floor(performance.now() / 150) % 2 === 0) {
+          ctx.strokeStyle = "#00ffff";
+          ctx.lineWidth = 4;
+          ctx.shadowBlur = 15;
+          ctx.shadowColor = "#00ffff";
+          roundRect(ctx, 0, 0, car.width + 12, car.height + 12, 12, "transparent");
+          ctx.stroke();
+       }
+    }
+    
+    drawCarShape(car.width, car.height, "#ff4d6d"); 
+    ctx.restore(); 
+  }
+
+  function drawTraffic() { 
+    for (const t of traffic) { 
+      ctx.save(); 
+      ctx.translate(t.x, t.y); 
+      if (t.isOncoming) ctx.rotate(Math.PI); 
+      // Make traffic semi-transparent when player is invincible
+      if (isInvincible) ctx.globalAlpha = 0.5; 
+      drawCarShape(t.width, t.height, t.color); 
+      ctx.restore(); 
+    } 
+  }
 
   function drawWarning() { 
     let activeTimer = 0; let warningText = "";
     if (wrongWayTimer > 0) { activeTimer = wrongWayTimer; warningText = "⚠️ WRONG WAY!"; } else if (centerTimer > 0) { activeTimer = centerTimer; warningText = "⚠️ OFF THE LINE!"; }
+    
     if (activeTimer > 0 && !gameOver) {
       ctx.fillStyle = activeTimer % 500 < 250 ? "#ff4d6d" : "#ffffff"; ctx.font = "bold 22px system-ui"; ctx.textAlign = "center"; ctx.fillText(warningText, centerX, canvas.height * 0.35);
       const barWidth = 180; const progress = activeTimer / 3000;
       ctx.fillStyle = "rgba(0, 0, 0, 0.7)"; ctx.fillRect(centerX - barWidth / 2, canvas.height * 0.35 + 15, barWidth, 12);
       ctx.fillStyle = "#ff4d6d"; ctx.fillRect(centerX - barWidth / 2, canvas.height * 0.35 + 15, barWidth * progress, 12);
+    }
+
+    // Display Shield Timer
+    if (isInvincible && !gameOver) {
+      ctx.fillStyle = "#00ffff";
+      ctx.font = "bold 22px system-ui";
+      ctx.textAlign = "center";
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = "#00ffff";
+      ctx.fillText(`SHIELD: ${Math.ceil(invincibilityTimer / 1000)}s`, centerX, 50);
+      ctx.shadowBlur = 0; // Reset shadow
     }
   }
 
@@ -257,6 +354,7 @@
     ctx.font = "14px system-ui"; ctx.fillStyle = "#aaa"; ctx.fillText("Press Enter or click ↺ Restart", canvas.width / 2, canvas.height / 2 + 40);
   }
 
+  // ENSURE ONLY ONE LOOP FUNCTION EXISTS
   let lastTime = performance.now();
 
   function loop(timestamp) {
@@ -265,13 +363,36 @@
     const timeScale = delta / FRAME_MS; 
 
     if (gameStarted && !gameOver) {
-      updatePlayer(delta, timeScale); updateTraffic(timeScale); updateSkidMarks(timeScale); spawnTraffic(timestamp);
-      for (const t of traffic) { if (isColliding(car, t)) { gameOver = true; break; } }
-    } else if (gameStarted && gameOver) { saveHighScore(); }
+      updatePlayer(delta, timeScale); 
+      updateTraffic(timeScale); 
+      updateSkidMarks(timeScale); 
+      
+      spawnTraffic(timestamp);
+      spawnPowerups(timestamp);
+      updatePowerups(timeScale, delta);
+
+      // Check collision with traffic ONLY if not invincible
+      if (!isInvincible) {
+        for (const t of traffic) { 
+          if (isColliding(car, t)) { gameOver = true; break; } 
+        }
+      }
+    } else if (gameStarted && gameOver) { 
+      saveHighScore(); 
+    }
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawRoad(); 
-    if (gameStarted) { drawSkidMarks(); drawTraffic(); drawCar(); drawWarning(); if (gameOver) drawGameOver(); }
+    
+    if (gameStarted) { 
+      drawPowerups(); 
+      drawSkidMarks(); 
+      drawTraffic(); 
+      drawCar(); 
+      drawWarning(); 
+      if (gameOver) drawGameOver(); 
+    }
+    
     requestAnimationFrame(loop);
   }
 
